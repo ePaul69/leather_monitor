@@ -1,7 +1,7 @@
 import requests
 import sys
 import time
-
+import re
 
 
 source = "https://www.tavro-kozha.ru/leather/"
@@ -15,15 +15,32 @@ s.headers.update({
 
 response = s.get(source, timeout=(5, 15))
 
+def lnk_slice(text):
+    lnk = re.match(r"([^\s]+)", text[:150]).group()
+    lnk_list.append(lnk)
+  
 
 if  response.status_code == 200:
-    text = response.text[:500]
+    txt = response.text
     print(len(response.text))
-    print(response.text)
-    cnt = response.text.count("/catalog/")
+    cnt = txt.count("/catalog/")
     print("В тексте " + str(cnt) + " вхождений /catalog/")
+
+    lnk_list = []
+
+    i = 0
+    for i in range(10):
+        lnk_1 = txt.find("/catalog/")
+        lnk_txt_1 = lnk_slice(txt[lnk_1:])
+        txt = txt[lnk_1 + 1:]
+            
+    j = 0  
+    for j in range(len(lnk_list)):
+        print(f"{j + 1} {lnk_list[j]}")
+
+        
     
-   
+
     print("***Программа работает & успесшно завершилась***")
 else:
     sys.exit(f"Программа завершилась с кодом: {response.status_code}")
