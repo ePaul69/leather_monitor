@@ -16,13 +16,13 @@ s.headers.update({
 response = s.get(source, timeout=(5, 15))
 
 def lnk_slice(text):
-    lnk = re.match(r"([^\s]+)", text[:150]).group()
+    lnk = re.match(r'^[^"]*', text[:150]).group()
     lnk_list.append(lnk)
   
 
 if  response.status_code == 200:
     txt = response.text
-    print(len(response.text))
+    print(response.text[:300])
     cnt = txt.count("/catalog/")
     print("В тексте " + str(cnt) + " вхождений /catalog/")
 
@@ -31,9 +31,11 @@ if  response.status_code == 200:
     i = 0
     for i in range(10):
         lnk_1 = txt.find("/catalog/")
+        if lnk_1 == -1: break
         lnk_txt_1 = lnk_slice(txt[lnk_1:])
         txt = txt[lnk_1 + 1:]
-            
+        
+
     j = 0  
     for j in range(len(lnk_list)):
         print(f"{j + 1} {lnk_list[j]}")
