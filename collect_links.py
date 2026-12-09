@@ -2,7 +2,7 @@ import requests
 import sys
 import time, random
 import time as t
-from func import extract_pagination_links
+from func import extract_pagination_links, extract_card_links, add_links_to_list
 from bs4 import BeautifulSoup
 from collections import deque
 
@@ -22,27 +22,43 @@ response = s.get(source, timeout=(5, 15))
 soup = BeautifulSoup(response.text, "lxml")
 
 links = [] # Словарь для хранения ссылок.
-
+pagination_list = [] # Словарь для хранения ссылок.
 ####################################################################
 #   Собираем все ссылки со странички каталога в блоке пагинации.   #
 ####################################################################
 
-visited = set()
+
+visited = set() # Множество страниц пагинации
 queue = deque([source])
+card_links = set() # Множество страниц карточек
+card_queue = deque()
+
 while queue and len(visited) < 200:
     url = queue.popleft()
     if url in visited:
         continue
     visited.add(url)
-    extract_pagination_links(s, source, links, BASE_URL, visited, queue)
-    extract_pagination_links(s, url, links, BASE_URL, visited, queue)    
+    extract_pagination_links(s, source, BASE_URL, visited, queue)
+    extract_pagination_links(s, url, BASE_URL, visited, queue)    
     time.sleep(random.uniform(1, 3))
+    add_links_to_list(visited, pagination_list)
 
-i = 0
-for l in links:
-    print(f"{i}) {l}")
-    i += 1
+print("Переходим к отбору ссылок на карточки")
 
+
+p = 0
+
+while card_queue and len(card_links) < 5000:
+    for l in visited:
+        link = card_queue.popleft()
+        if link in card_links:
+            continue
+        card_links.add(link)
+        extract_card_links(s, source, BASE_URL, card_links, card_queue)
+        print(len(card_links))
+        time.sleep(random.uniform(1, 3))
+for l in card_links:
+     print(l)
     
 print(f"Обход занял {t.perf_counter() - start:.1f} сек")
 
