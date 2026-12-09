@@ -30,8 +30,7 @@ pagination_list = [] # Словарь для хранения ссылок.
 
 visited = set() # Множество страниц пагинации
 queue = deque([source])
-card_links = set() # Множество страниц карточек
-card_queue = deque()
+
 
 while queue and len(visited) < 200:
     url = queue.popleft()
@@ -39,26 +38,34 @@ while queue and len(visited) < 200:
         continue
     visited.add(url)
     extract_pagination_links(s, source, BASE_URL, visited, queue)
+    time.sleep(random.uniform(1, 3))
     extract_pagination_links(s, url, BASE_URL, visited, queue)    
     time.sleep(random.uniform(1, 3))
     add_links_to_list(visited, pagination_list)
 
 print("Переходим к отбору ссылок на карточки")
 
+###############################################
+#   Собираем все ссылки карточек со странички #
+###############################################
 
-p = 0
+card_links = set() # Множество страниц карточек
+card_queue = deque()
 
-while card_queue and len(card_links) < 5000:
-    for l in visited:
+for l in visited:
+    extract_card_links(s, l, BASE_URL, card_links, card_queue)
+    while card_queue and len(card_links) < 5000:
         link = card_queue.popleft()
         if link in card_links:
             continue
         card_links.add(link)
-        extract_card_links(s, source, BASE_URL, card_links, card_queue)
-        print(len(card_links))
-        time.sleep(random.uniform(1, 3))
-for l in card_links:
-     print(l)
+    time.sleep(random.uniform(1, 3))
+
+#####################################
+#   Собираем информацию с карточек  #
+#####################################
+
+
     
 print(f"Обход занял {t.perf_counter() - start:.1f} сек")
 
