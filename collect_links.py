@@ -59,12 +59,6 @@ while queue and len(visited) < 200:
 
     crd = normalise_url(soup.find_all("a", class_="card-preview-content__title"), BASE_URL)
     card_links.update(crd)
-    #while card_queue and len(card_links) < 3000:
-     #   card_url = card_queue.popleft()
-      #  if card_url in card_links:
-       #     continue
-        #card_links.add(card_url)
-
       
 
 pagination_list = sorted(visited) # Список для хранения ссылок.  
