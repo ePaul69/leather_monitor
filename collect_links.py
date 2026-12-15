@@ -2,7 +2,7 @@ import requests
 import sys
 import time, random
 import time as t
-from func import normalise_url
+from func import normalize_url
 from bs4 import BeautifulSoup
 from collections import deque
 from requests.exceptions import HTTPError, RequestException
@@ -52,12 +52,12 @@ while queue and len(visited) < 200:
     soup = BeautifulSoup(response.text, "lxml")
     time.sleep(random.uniform(1, 3))
 
-    pgn = normalise_url(soup.find_all("a", class_="pagination__link pagination__link--number"), BASE_URL)
+    pgn = normalize_url(soup.find_all("a", class_="pagination__link pagination__link--number"), BASE_URL)
     for u in pgn:
         if u not in visited:
             queue.append(u)
 
-    crd = normalise_url(soup.find_all("a", class_="card-preview-content__title"), BASE_URL)
+    crd = normalize_url(soup.find_all("a", class_="card-preview-content__title"), BASE_URL)
     card_links.update(crd)
       
 

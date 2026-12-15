@@ -1,11 +1,11 @@
 import requests
 import time, random
-from func import normalise_url
 from bs4 import BeautifulSoup
 from requests.exceptions import HTTPError, RequestException
 from datetime import datetime
 from zoneinfo import ZoneInfo
-import json, os
+import json
+
 msk = ZoneInfo("Europe/Moscow")
 
 # Маппинг словарей. Первый ключ c сайта, второй ключ наш
@@ -22,6 +22,45 @@ FIELD_MAP = {
     "Страна производства": "country",
     "Назначение/Применение": "purpose",
 } 
+# Стандартнык категории кожи
+CATEGORIES = [
+    "Галантерейная",
+    "Шорно-седельная",
+    "Обувная",
+    "Одёжная",
+    "Мебельная",
+    "Автомобильная",
+    "Кожа растительного дубления",
+    "Форматы",
+    "Ременные заготовки",
+    "Лоскуты и обрезь на вес",
+    "Экзотика",
+]
+
+# Экзотические категории:
+EXOTIC_KINDS = {
+    "крокодил": "Экзотика",
+    "аллигатор": "Экзотика",
+    "питон": "Экзотика",
+    "скат": "Экзотика",
+    "страус": "Экзотика",
+    "шарк": "Экзотика",
+    "каракатица": "Экзотика",
+    "змея": "Экзотика",
+    "угорь": "Экзотика",
+    "броненосец": "Экзотика",
+    "скунс": "Экзотика",
+    "филиппинская оленья": "Экзотика",
+    "кайман": "Экзотика",
+    "крокодил питон": "Экзотика",  # на случай двойных названий в будущем
+}
+
+# Лоскуты и обрезь: фрагмент из заголовка -> категория
+SCRAP_KINDS = {
+    "лоскут": "Лоскуты и обрезь на вес",
+    "обрезь": "Лоскуты и обрезь на вес",
+    "крс лоскут": "Лоскуты и обрезь на вес",  
+}
 
 BASE_URL = "https://www.tavro-kozha.ru/"  # Url сайта, в дальнейшем используется для формирования ссылок.
 
@@ -45,6 +84,7 @@ with open("data/links.txt", "r", encoding="utf-8") as f:
 # сохраняем — это наша улика, с ней можно работать без сети
         try:
             response = s.get(source, timeout=(5, 15))
+            response.raise_for_status()
             print("Статус:", response.status_code, "| длина:", len(response.text))
         except HTTPError as err:
         # это именно HTTP-ошибки (404, 500 и т.д.)
@@ -62,46 +102,59 @@ with open("data/links.txt", "r", encoding="utf-8") as f:
         time.sleep(random.uniform(2, 5))
         
         # Находим название карточки
-        title = soup.find("h1").get_text()
+        title = soup.find("h1")
+        title = title.get_text().strip() if title else None
 
-        # Находим цену товара за дм2
-        price_dm = soup.find("span", class_="price-current__sum", attrs={"data-dm": True})
-        if not price_dm:
+        if title and "мех" in title.lower():
             continue
-        else:
-            price_dm = price_dm.get("data-dm")
+
+        # Находим цену товара за дм2:
+        price_dm = soup.find("span", class_="price-current__sum", attrs={"data-dm": True})
+        price_dm = price_dm.get("data-dm") if price_dm else None
+       
         # Находим цену за м2
         price_m = soup.find("span", class_="price-current__sum", attrs={"data-m": True})
-        if not price_m:
-            continue
+        price_m = price_m.get("data-m") if price_m else None
+        
+        # Находим цену для карточек с ремнями и прочимЖ
+        if not price_dm and not price_m:
+            price_text_tag = soup.find("div", class_="price-current price-current--lg")
+            price_text_span = price_text_tag.find("span", class_= "price-current__sum") if price_text_tag else None
+            price_text = price_text_span.get_text().strip() if price_text_span else None
         else:
-            price_m = price_m.get("data-m")
-
+            price_text = None
+        
         # Находим цену до скидки за дм2
         price_old_dm = soup.find_all("span", class_="price-old__sum", attrs={"data-dm": True})
-        if price_old_dm:
-            price_old_dm = price_old_dm[0].get("data-dm")
-        else:
-            price_old_dm = None
+        price_old_dm = price_old_dm[0].get("data-dm") if price_old_dm else None
 
         # Находим цену до скидки за м2
         price_old_m = soup.find_all("span", class_="price-old__sum", attrs={"data-m": True})
-        if price_old_m:
-            price_old_m = price_old_m[0].get("data-m")
-        else:
-            price_old_m = None
-
-        # Часть кожи (шея, спина, живот)
-        part = None
+        price_old_m = price_old_m[0].get("data-m") if price_old_m else None
 
         # Наличие в магазине
-        stock = None
+        stock = soup.find("div", class_="item-card-sidebar__notavailability")
+        stock = True if not stock else False
+
 
         # Откуда взята карточка
         source_page = source
 
         # Время, когда получили информацию
         collected_at = datetime.now(msk).isoformat()
+        # Ищем хлебные крошки) присваиваем категорию каждой карточке с тойже категории как их сортирует сайт
+        category = soup.find_all("li", class_="breadcrumbs__item")
+        category_name = None
+        for t in category:
+            text = t.get_text().strip()
+            if text in CATEGORIES:
+                category_name = text
+                break
+        if not category_name:
+            category_name = next((EXOTIC_KINDS[frag] for frag in EXOTIC_KINDS if frag in (title or "").lower()), None)
+        if not category_name:
+            category_name = next((SCRAP_KINDS[frag] for frag in SCRAP_KINDS if frag in (title or "").lower()), None)
+            
 
         # Создаем словарь с ценами, и отдельными данными не входящими в блок свойств для дальнейшего слияния со словарем свойств
         some_prop = {
@@ -112,21 +165,24 @@ with open("data/links.txt", "r", encoding="utf-8") as f:
             "title": title,
             "stock": stock,
             "source_page": source_page,
-            "collected_at": collected_at
+            "collected_at": collected_at,
+            "price_text": price_text,
+            "category": category_name
         }
 
         # Создаем словарь с полученными данными — значения кладем как есть, без f-строк
         properties = {}
         # Находим блок property:
         prop = soup.find("div", class_="short-desc item-card__properties")
-        prop_list_keys = prop.find_all("div", class_="short-desc__name-in")
-        prop_list_value = prop.find_all("dd", class_="short-desc__value")
-        p_l_keys = [p.text.strip() for p in prop_list_keys]
+        prop_list_keys = prop.find_all("div", class_="short-desc__name-in") if prop else [] 
+        prop_list_value = prop.find_all("dd", class_="short-desc__value") if prop else [] 
+        p_l_keys = [p.text.strip() for p in prop_list_keys] 
         p_l_value = [p.text.strip() for p in prop_list_value]
 
         # Добавляем ключ/значение из блока property в словарь
-        for i in range(len(p_l_keys)):
-            properties[p_l_keys[i]] = p_l_value[i]
+        for key, value in zip(p_l_keys, p_l_value):
+            properties[key] = value
+
         # Нормализуем словарь property при помощи маппинга
         normalise_properties = {dst_key: None for dst_key in FIELD_MAP.values()}
         for src_key, dst_key in FIELD_MAP.items():
