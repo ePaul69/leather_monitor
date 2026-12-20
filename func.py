@@ -1,6 +1,9 @@
 from urllib.parse import urljoin
 from collections import Counter, defaultdict
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
+msk = ZoneInfo("Europe/Moscow")
 # Константа имен полей с ценами в карточках:
 CARD_FIELD_NAME = ("price_dm", "price_m", "price_text")
 
@@ -18,6 +21,13 @@ RAW_LAYER_MAP = {
     "лицевая": "Лицевая",
     "спилок": "Спилок",
 }
+QUARANTINE_STATUSES = {
+    "new":              "новая",                       # попала в карантин, никто не смотрел
+    "returned":         "проверена — вернули",         # ложное срабатывание, вернулась в статистику
+    "fixed":            "проверена — исправили",       # поправили данные, вернулась в статистику
+    "rejected":         "отклонена",                   # не участвует в статистике навсегда
+}
+STATUS_NEW = "new" # Константа статуса
 
 # Выводит на экран счетчики
 def print_count(label, count, count_2=""):
@@ -174,3 +184,14 @@ def raw_grouping(cards):
     print_count(raw_grouping.__name__, rk_count)
     print(len(cards))
     return groups
+
+# Добавление информации о карточке в карантин(Используется в quarantine.py):
+
+def add_in_quarantine(quarantine, card, subsection):
+    quarantine[subsection].append({
+                    "name": card.get("title"),
+                    "source": card.get("source_page"),
+                    "status": STATUS_NEW,
+                    "data_time": datetime.now(msk).isoformat()
+                    })
+    return quarantine
