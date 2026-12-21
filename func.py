@@ -168,7 +168,7 @@ def invariant_100 (cards):
 
 # Функция разделения карточек на группы по сырьевому признаку(используется в leather_analitics):
 def raw_grouping(cards):
-    rk_count = Counter()
+   # rk_count = Counter()
     groups = defaultdict(list) # Словарь с категориями:
     for card in cards:
         key = card["raw_kind"]
@@ -176,13 +176,13 @@ def raw_grouping(cards):
 
     for k in groups:
         if k is None:
-            rk_count["no_kind"] += len(groups[k])
+            #rk_count["no_kind"] += len(groups[k])
             continue
     
-        rk_count[k] += len(groups[k])
+       # rk_count[k] += len(groups[k])
 
-    print_count(raw_grouping.__name__, rk_count)
-    print(len(cards))
+   # print_count(raw_grouping.__name__, rk_count)
+    #print(len(cards))
     return groups
 
 # Добавление информации о карточке в карантин(Используется в quarantine.py):
